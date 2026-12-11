@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WAC — Yönetici Lisans Paneli</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; padding: 0; }
+        body { background: #07090e; color: #fff; padding: 30px 20px; }
+        .wrap { max-width: 880px; margin: 0 auto; }
+        .card { background: #0e121b; border: 1px solid #1f2937; border-radius: 14px; padding: 26px; margin-bottom: 22px; }
+        h1, h2 { color: #ef4444; margin-bottom: 12px; font-size: 20px; }
+        p.sub { color: #9ca3af; font-size: 13px; margin-bottom: 16px; }
+        input { padding: 12px 14px; background: #07090e; border: 1px solid #2a3447; color: #fff; border-radius: 8px; width: 100%; margin-bottom: 12px; }
+        button { background: #ef4444; color: #fff; border: none; padding: 12px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; }
+        button:hover { background: #dc2626; }
+        .item { background: #07090e; border: 1px solid #1f2937; padding: 14px 16px; border-radius: 10px; margin-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+        code { background: #141a26; border: 1px solid #2a3447; padding: 6px 10px; border-radius: 6px; color: #6ee7b7; user-select: all; font-size: 13px; display: inline-block; margin-top: 4px; }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div id="loginBox" class="card" style="max-width:420px; margin:70px auto;">
+            <h2>🐺 WAC Yönetici Girişi</h2>
+            <p class="sub">Tek kullanımlık satış linki üretmek ve müşteri lisanslarını yönetmek için giriş yapın.</p>
+            <input type="password" id="adminPass" placeholder="Yönetici Şifreniz">
+            <button style="width:100%;" onclick="login()">GİRİŞ YAP</button>
+        </div>
+
+        <div id="panelBox" style="display:none;">
+            <div class="card">
+                <h1>Tek Kullanımlık Satış Linki Üret</h1>
+                <p class="sub">Ürettiğiniz bu linki SellAuth <strong>Serials (Stok)</strong> alanına yapıştırın. Satın alan müşteri bu linke girip maksimum 1 kez lisans oluşturabilir.</p>
+                <button onclick="createOneTimeLink()">+ YENİ TEK KULLANIMLIK LİNK OLUŞTUR</button>
+                <div id="newLinkBox"></div>
+            </div>
+
+            <div class="card">
+                <h2>Kayıtlı Müşteri Lisansları</h2>
+                <button style="background:#1f2937; margin-bottom:8px;" onclick="loadLicenses()">LİSTEYİ YENİLE</button>
+                <div id="licenseList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const FIREBASE_URL = "https://wolf-anticheat-default-rtdb.firebaseio.com";
+        const SITE_URL = "https://wolfyll555.github.io/wolfyll/";
+        const ADMIN_PASSWORD = "WolfAdmin2026!";
+
+        function login() {
+            if (document.getElementById('adminPass').value === ADMIN_PASSWORD) {
+                document.getElementById('loginBox').style.display = 'none';
+                document.getElementById('panelBox').style.display = 'block';
+                loadLicenses();
+            } else {
+                alert("Hatalı yönetici şifresi!");
+            }
+        }
+
+        async function createOneTimeLink() {
+            const code = "WAC-" + Math.random().toString(36).substring(2, 8).toUpperCase() + "-" + Math.floor(1000 + Math.random() * 9000);
+            await fetch(`${FIREBASE_URL}/codes/${code}.json`, {
+                method: 'PUT',
+                body: JSON.stringify({ used: false, createdAt: new Date().toLocaleString('tr-TR') })
+            });
+
+            const fullLink = `${SITE_URL}?code=${code}`;
+            document.getElementById('newLinkBox').innerHTML = `
+                <div class="item">
+                    <div style="width:100%;">
+                        <div style="font-size:12px; color:#9ca3af;">SellAuth Serials Kutusuna Yapıştırılacak Tek Kullanımlık Link:</div>
+                        <code>${fullLink}</code>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function loadLicenses() {
+            const res = await fetch(`${FIREBASE_URL}/licenses.json`);
+            const data = await res.json() || {};
+            const container = document.getElementById('licenseList');
+            container.innerHTML = Object.entries(data).map(([key, info]) => `
+                <div class="item">
+                    <div>
+                        <strong>${key}</strong> — ${info.serverName} <span style="color:#9ca3af;">(IP: ${info.ip})</span><br>
+                        <span style="font-size:12px; color:${info.active ? '#10b981' : '#ef4444'};">${info.active ? '● AKTİF' : '● İPTAL EDİLDİ'} • ${info.createdAt}</span>
+                    </div>
+                    <button style="background:${info.active ? '#ef4444' : '#10b981'};" onclick="toggleLicense('${key}', ${!info.active})">
+                        ${info.active ? 'İPTAL ET' : 'AKTİFLEŞTİR'}
+                    </button>
+                </div>
+            `).join('') || '<p style="color:#9ca3af; margin-top:10px;">Henüz oluşturulmuş lisans bulunmuyor.</p>';
+        }
+
+        async function toggleLicense(key, status) {
+            await fetch(`${FIREBASE_URL}/licenses/${key}.json`, {
+                method: 'PATCH',
+                body: JSON.stringify({ active: status })
+            });
+            loadLicenses();
+        }
+    </script>
+</body>
+</html>
